@@ -1,0 +1,14 @@
+# torch z indeksu CPU-only: wheel ~200 MB zamiast ~2.5 GB wersji CUDA.
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+pydantic-settings==2.15.0
+psycopg[binary]==3.3.4
+psycopg-pool==3.3.1
+httpx==0.28.1
+pypdf==6.16.2
+sentence-transformers==6.0.0
+torch==2.13.0
+numpy==2.5.2

@@ -1,0 +1,32 @@
+.git
+.gitignore
+.claude
+
+# secrets never enter the image
+.env
+.env.local
+.env.*.local
+
+# python
+__pycache__
+**/__pycache__
+*.py[cod]
+.venv
+venv
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# frontend: node_modules and dist are rebuilt inside the image,
+# package-lock.json is NOT ignored (npm ci needs it)
+frontend/node_modules
+frontend/dist
+frontend/.vite
+
+# local caches / data
+.cache
+.huggingface
+models
+data
+*.log
+README.md

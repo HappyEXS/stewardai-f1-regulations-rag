@@ -1,0 +1,58 @@
+{
+  "_note": "Fragmenty DEMONSTRACYJNE do smoke-testu przeplywu ingest -> retrieval -> odpowiedz. Sa to skrocone parafrazy typowych zapisow regulaminu sportowego FIA; numery artykulow i stron sa ILUSTRACYJNE i nie odwzorowuja wiernie oficjalnego dokumentu. Do realnego uzycia zrob ingest prawdziwego PDF-a: python -m ingest --pdf /data/fia_sporting_2026.pdf",
+  "regulation_type": "sporting",
+  "year": 2026,
+  "source_url": "https://www.fia.com/regulation/category/110",
+  "fragments": [
+    {
+      "article": "54.1",
+      "page": 112,
+      "content": "A drive-through penalty requires the driver to enter the pit lane, drive through it while respecting the pit lane speed limit, and rejoin the track without stopping. The driver must comply with the penalty within three complete laps of the moment the team is notified, unless the car is unable to continue or a suspension of the race intervenes."
+    },
+    {
+      "article": "54.3",
+      "page": 113,
+      "content": "A time penalty of five seconds or ten seconds is served at the driver's next pit stop. The car must remain stationary in its pit box for the duration of the penalty before any work is carried out on it. If the driver does not make a further pit stop, the penalty is added to the elapsed race time of that driver at the end of the race."
+    },
+    {
+      "article": "39.4",
+      "page": 88,
+      "content": "When the safety car is deployed, all competing cars must reduce speed and form up in line behind it, and overtaking is forbidden until the cars reach the first safety car line after the safety car has returned to the pit entry. Overtaking is permitted only if a car is signalled to pass by the safety car, if a car enters the pit lane, or if a car slows with an obvious problem."
+    },
+    {
+      "article": "39.9",
+      "page": 90,
+      "content": "Lapped cars may be required to overtake the cars on the lead lap and the safety car before the race is resumed. Once the last lapped car has passed the leader, the safety car will return to the pit lane at the end of the following lap."
+    },
+    {
+      "article": "22.1",
+      "page": 52,
+      "content": "Parc ferme conditions apply to each car from the moment it leaves the pit lane for the first time during qualifying until the start of the race. During this period only the operations listed in the appendix to this Article may be carried out on the car. Any competitor who modifies the specification of a car under parc ferme conditions must start the race from the pit lane."
+    },
+    {
+      "article": "33.3",
+      "page": 74,
+      "content": "Drivers must make every reasonable effort to use the track at all times and may not leave the track without a justifiable reason. For the avoidance of doubt, a driver is judged to have left the track if no part of the car remains in contact with it. A lap time achieved while leaving the track will be deleted by the stewards."
+    },
+    {
+      "article": "57.3",
+      "page": 121,
+      "content": "If the race is suspended, the red flag will be shown at the finish line and all marshal posts. All cars must reduce speed immediately and proceed slowly to the pit lane, where they will line up in the order in which they arrive. No car may leave the pit lane until the signal to resume is given."
+    },
+    {
+      "article": "6.4",
+      "page": 18,
+      "content": "Points for each championship are awarded to the first ten classified drivers on the following scale: 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1. If a race is suspended and cannot be resumed, and the leader has completed less than 75% of the scheduled race distance, reduced points are awarded in accordance with the scale set out in this Article."
+    },
+    {
+      "article": "35.2",
+      "page": 79,
+      "content": "A sprint session may be held on the Saturday of a designated competition. The starting grid for the sprint session is determined by a dedicated qualifying session, and the result of the sprint session does not determine the starting grid for the race. Points are awarded to the first eight classified drivers of the sprint session on the scale 8, 7, 6, 5, 4, 3, 2 and 1."
+    },
+    {
+      "article": "26.9",
+      "page": 60,
+      "content": "The use of the driver adjustable bodywork system is permitted only when a driver has been notified via the official messaging system that they are within one second of another car at the designated detection point. The system is deactivated the first time the driver uses the brakes after activation, and its use is suspended by the race director in conditions where it would be unsafe."
+    }
+  ]
+}

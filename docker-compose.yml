@@ -1,0 +1,50 @@
+# Lokalny dev. Na wdrozeniu ten sam obraz dostaje te same zmienne z panelu
+# platformy, a rola uslugi `db` przechodzi na zarzadzanego Postgresa z pgvector.
+
+services:
+  db:
+    # Obraz z JUZ wkompilowanym pgvector - goly postgres wymagalby budowania
+    # rozszerzenia recznie.
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stewardai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stewardai}
+      POSTGRES_DB: ${POSTGRES_DB:-stewardai}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # Wystawione na hosta tylko po to, zeby dalo sie zajrzec psql-em.
+      - "${DB_PORT:-5432}:5432"
+    healthcheck:
+      test:
+        ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stewardai} -d ${POSTGRES_DB:-stewardai}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+    env_file:
+      # Brak .env nie jest bledem - config.py ma dev-owe wartosci domyslne.
+      - path: .env
+        required: false
+    environment:
+      PORT: ${PORT:-8000}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8000}:${PORT:-8000}"
+    volumes:
+      # Model embeddingow pobierany raz, potem czytany z wolumenu.
+      - hf_cache:/home/app/.cache/huggingface
+      # Miejsce na PDF-y do ingestu: ./data/x.pdf -> /data/x.pdf w kontenerze.
+      - ./data:/data:ro
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  hf_cache:
