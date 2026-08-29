@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from typing import Any
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Regulacje obslugiwane przez schemat od poczatku. Modul sportowy jest pierwszy,
@@ -46,8 +48,17 @@ class Settings(BaseSettings):
     llm_api_base: str = "https://api.openai.com/v1"
     llm_api_key: str = ""
     llm_model: str = "gpt-4o-mini"
-    llm_temperature: float = 0.0
-    llm_max_tokens: int = 800
+    # None = nie wysylaj parametru wcale. Modele rozumujace (rodzina GPT-5,
+    # o-series) odrzucaja temperature; klasyczne (gpt-4o-mini) jej oczekuja.
+    llm_temperature: float | None = None
+    llm_max_tokens: int = 400
+    # Nazwa parametru limitu tokenow. OpenAI zdeprecjonowalo `max_tokens`
+    # i modele rozumujace go NIE przyjmuja; lokalne serwery (Ollama, vLLM,
+    # starsze bramki) rozumieja tylko stara nazwe. Stad wybor w env.
+    llm_token_param: str = "max_completion_tokens"
+    # Dowolne dodatkowe pola payloadu, jako JSON. Pozwala sterowac kosztem
+    # bez dotykania kodu, np. {"reasoning_effort":"minimal","verbosity":"low"}.
+    llm_extra_params: dict[str, Any] = {}
     llm_timeout_s: float = 60.0
 
     # --- retrieval ---
@@ -61,6 +72,22 @@ class Settings(BaseSettings):
     chunk_overlap: int = 150
     default_regulation_type: str = "sporting"
     default_year: int = 2026
+
+    @field_validator("llm_temperature", mode="before")
+    @classmethod
+    def _empty_temperature_means_unset(cls, v: object) -> object:
+        # Pusta wartosc w .env ma znaczyc "nie wysylaj", a nie blad parsowania.
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
+
+    @field_validator("llm_token_param")
+    @classmethod
+    def _check_token_param(cls, v: str) -> str:
+        allowed = {"max_completion_tokens", "max_tokens"}
+        if v not in allowed:
+            raise ValueError(f"LLM_TOKEN_PARAM={v!r} - dozwolone: {', '.join(sorted(allowed))}")
+        return v
 
     @field_validator("database_url")
     @classmethod

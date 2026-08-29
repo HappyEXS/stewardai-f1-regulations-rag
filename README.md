@@ -201,12 +201,15 @@ Pełna lista z komentarzami: [`.env.example`](.env.example). Skrót:
 | `EMBEDDING_DIM` | `768` | wymiar wektora — weryfikowany przy starcie |
 | `EMBEDDING_QUERY_PREFIX` / `_PASSAGE_PREFIX` | `query:` / `passage:` | prefiksy E5; dla BGE-M3 puste |
 | `EMBEDDING_BATCH_SIZE` | `16` | wielkość batcha przy ingeście |
-| `LLM_PROVIDER` | `echo` | `echo` \| `openai_compatible` |
+| `LLM_PROVIDER` | `openai_compatible` | `echo` \| `openai_compatible` |
 | `LLM_API_BASE` | `https://api.openai.com/v1` | endpoint dostawcy |
 | `LLM_API_KEY` | *(puste)* | klucz — **nigdy nie trafia do repo** |
-| `LLM_MODEL` | `gpt-4o-mini` | nazwa modelu u dostawcy |
-| `LLM_TEMPERATURE` / `_MAX_TOKENS` / `_TIMEOUT_S` | `0.0` / `800` / `60` | parametry generacji |
-| `RETRIEVAL_TOP_K` | `5` | ile fragmentów trafia do promptu |
+| `LLM_MODEL` | `gpt-5-nano` | nazwa modelu u dostawcy |
+| `LLM_MAX_TOKENS` / `LLM_TIMEOUT_S` | `400` / `60` | limit odpowiedzi, timeout |
+| `LLM_TOKEN_PARAM` | `max_completion_tokens` | `max_completion_tokens` \| `max_tokens` |
+| `LLM_TEMPERATURE` | *(puste)* | puste = nie wysyłaj parametru |
+| `LLM_EXTRA_PARAMS` | `{"reasoning_effort":"minimal","verbosity":"low"}` | dodatkowe pola payloadu (JSON) |
+| `RETRIEVAL_TOP_K` | `3` | ile fragmentów trafia do promptu — wprost przekłada się na koszt |
 | `RETRIEVAL_CANDIDATES` | `20` | ilu kandydatów bierze każda ścieżka przed RRF |
 | `RRF_K` | `60` | stała tłumiąca w Reciprocal Rank Fusion |
 | `FTS_LANGUAGE` | `english` | słownik full-text search Postgresa |
@@ -232,6 +235,43 @@ LLM_MODEL=anthropic/claude-sonnet-4-5
 Dostawca o innym protokole = nowa klasa implementująca `LLMClient`
 ([`backend/app/llm/base.py`](backend/app/llm/base.py)) plus wpis w `factory.py`.
 Logika RAG nie wie, kto jest pod spodem.
+
+#### Dwie rodziny modeli, dwa kształty payloadu
+
+To nie jest kosmetyka — modele rozumujące **odrzucą** payload w starym kształcie
+(HTTP 400). Dlatego kształt jest konfiguracją, nie gałęzią w kodzie
+([`_build_payload`](backend/app/llm/openai_compatible.py)):
+
+| | rozumujące (`gpt-5*`, `o*`) | klasyczne (`gpt-4o-mini`, Ollama, vLLM) |
+|---|---|---|
+| `LLM_TOKEN_PARAM` | `max_completion_tokens` | `max_tokens` |
+| `LLM_TEMPERATURE` | *(puste — parametr odrzucany)* | `0.0` |
+| `LLM_EXTRA_PARAMS` | `{"reasoning_effort":"minimal","verbosity":"low"}` | `{}` |
+
+U modeli rozumujących `LLM_MAX_TOKENS` obejmuje **także niewidoczne tokeny
+rozumowania**, płatne jak wyjście. Za niska wartość kończy się odpowiedzią pustą,
+nie krótszą — klient wykrywa ten przypadek i zwraca jawny błąd z `finish_reason`
+i `usage` zamiast udawać, że regulacje nie zawierają odpowiedzi.
+
+#### Koszt zapytania — zmierzony
+
+Pomiar na `gpt-5-nano` ($0.05 / $0.40 za 1M), `RETRIEVAL_TOP_K=3`,
+`reasoning_effort=minimal`, fragmenty demo:
+
+| | tokeny wejścia | tokeny wyjścia |
+|---|---|---|
+| pełna odpowiedź z cytatami | 735 | 162 |
+| odmowa („Nie znajduje tego…") | 735–748 | 17 |
+| **średnio (4 zapytania)** | **741** | **53** |
+
+Daje to **$0.000058 za zapytanie** — ok. **$0.006 za 100 pytań**. Wejście
+zdominowane jest przez prompt systemowy (~450 tokenów), stały niezależnie od
+pytania. Każde wywołanie loguje faktyczne zużycie:
+`LLM gpt-5-nano: 735 tokenow wejscia, 162 wyjscia`.
+
+Największe dźwignie kosztu, w kolejności: `RETRIEVAL_TOP_K` (rośnie liniowo
+z rozmiarem chunków — realne fragmenty regulaminu są ~4× dłuższe od demo),
+`reasoning_effort`, `LLM_MAX_TOKENS`.
 
 ### Podmiana modelu embeddingów
 

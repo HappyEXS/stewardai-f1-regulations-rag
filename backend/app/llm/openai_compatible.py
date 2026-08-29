@@ -26,6 +26,8 @@ class OpenAICompatibleClient:
         self.model = settings.llm_model
         self._temperature = settings.llm_temperature
         self._max_tokens = settings.llm_max_tokens
+        self._token_param = settings.llm_token_param
+        self._extra_params = settings.llm_extra_params
         self._client = httpx.AsyncClient(
             base_url=settings.llm_api_base.rstrip("/"),
             headers={
@@ -35,16 +37,30 @@ class OpenAICompatibleClient:
             timeout=settings.llm_timeout_s,
         )
 
-    async def complete(self, *, system: str, user: str) -> str:
-        payload = {
+    def _build_payload(self, *, system: str, user: str) -> dict:
+        """Sklada payload pod konkretna rodzine modeli - bez zaszytych zalozen.
+
+        Modele rozumujace (GPT-5, o-series) wymagaja `max_completion_tokens`
+        i odrzucaja `temperature`; klasyczne czatowe i lokalne serwery
+        (Ollama, vLLM) oczekuja `max_tokens`. Kazda z tych roznic jest
+        wartoscia w .env, nie galezia w kodzie.
+        """
+        payload: dict = {
             "model": self.model,
-            "temperature": self._temperature,
-            "max_tokens": self._max_tokens,
+            self._token_param: self._max_tokens,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
         }
+        if self._temperature is not None:
+            payload["temperature"] = self._temperature
+        # Extra params na koncu - swiadomie moga nadpisac powyzsze.
+        payload.update(self._extra_params)
+        return payload
+
+    async def complete(self, *, system: str, user: str) -> str:
+        payload = self._build_payload(system=system, user=user)
         try:
             response = await self._client.post("/chat/completions", json=payload)
         except httpx.HTTPError as exc:
@@ -58,9 +74,32 @@ class OpenAICompatibleClient:
 
         try:
             data = response.json()
-            return data["choices"][0]["message"]["content"] or ""
+            choice = data["choices"][0]
+            content = choice["message"]["content"] or ""
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise LLMError(f"Nieoczekiwany ksztalt odpowiedzi LLM: {exc}") from exc
+
+        if not content:
+            # Model rozumujacy potrafi wyczerpac caly budzet na rozumowanie
+            # i nie zwrocic ani jednego widocznego tokenu. Cicha pusta
+            # odpowiedz wygladalaby jak brak trafienia w regulacjach.
+            reason = choice.get("finish_reason")
+            usage = data.get("usage", {})
+            raise LLMError(
+                f"LLM zwrocil pusta odpowiedz (finish_reason={reason!r}, usage={usage}). "
+                f"Jesli finish_reason='length', podnies LLM_MAX_TOKENS albo obnizy "
+                f"reasoning_effort w LLM_EXTRA_PARAMS."
+            )
+
+        usage = data.get("usage")
+        if usage:
+            logger.info(
+                "LLM %s: %s tokenow wejscia, %s wyjscia",
+                self.model,
+                usage.get("prompt_tokens"),
+                usage.get("completion_tokens"),
+            )
+        return content
 
     async def aclose(self) -> None:
         await self._client.aclose()
