@@ -89,6 +89,7 @@ async def ask_endpoint(payload: AskRequest, request: Request) -> AskResponse:
             question=payload.question,
             filters=RetrievalFilters(regulation_types=regulation_types, years=payload.years),
             top_k=payload.top_k,
+            language=payload.language,
         )
     except LLMError as exc:
         logger.error("blad LLM: %s", exc)

@@ -75,6 +75,52 @@ Pierwszy start pobiera model embeddingów (~280 MB) do nazwanego wolumenu
 kontener `db` (`depends_on: condition: service_healthy`), a schemat bazy tworzy
 się sam (idempotentnie) przy każdym starcie.
 
+### Pobieranie oficjalnych regulaminów FIA
+
+> **FIA nie udostępnia publicznego API.** `api.fia.com` to alias tego samego
+> serwisu Drupal i zwraca HTML, nie JSON. Źródłem prawdy jest strona z listą
+> dokumentów, a regulaminy to PDF-y pod `/system/files/documents/`.
+
+Moduł [`ingest/fia_source.py`](ingest/fia_source.py) wyciąga metadane z **nazw
+plików**, nie z otaczającego HTML-a — to znacznie odporniejsze na przebudowy
+szablonu strony. FIA używa dwóch schematów nazewnictwa i oba są obsługiwane:
+
+```
+sezon 2026+   fia_2026_f1_regulations_-_section_b_sporting_-_iss_08_-_2026-08-05.pdf
+              jeden dokument w sekcjach A–F
+
+do 2025       fia_2025_formula_1_sporting_regulations_-_issue_5_-_2025-04-30.pdf
+              2025_fia_formula_1_pu_financial_regulations_-_issue_8_-_2025-07-31.pdf
+              osobny plik na typ; rok przed albo po "fia_", wydanie jako "issue_N"
+```
+
+```bash
+# co jest dostępne (nic nie pobiera)
+docker compose run --rm app python -m ingest.fetch --list
+
+# pobierz regulamin sportowy 2026 i od razu załaduj do bazy
+docker compose run --rm app python -m ingest.fetch --year 2026 --type sporting --ingest
+
+# wszystkie sekcje sezonu 2026, bez ingestu
+docker compose run --rm app python -m ingest.fetch --year 2026 --all
+```
+
+Trzy rzeczy, które moduł robi świadomie:
+
+- **Wybiera najnowsze wydanie** każdego dokumentu (FIA publikuje poprawki
+  w trakcie sezonu — dla 2026 sporting było ich 8). Ingest starszego wydania obok
+  nowszego zapełniłby bazę sprzecznymi zapisami, a retrieval nie ma jak
+  rozstrzygnąć, który obowiązuje. `--all-issues` wyłącza to zachowanie.
+- **Respektuje `Crawl-delay: 10`** z `robots.txt` fia.com między pobraniami
+  (`FIA_CRAWL_DELAY_S`). Ścieżki `/regulation` i `/system/files` nie są objęte
+  żadną regułą `Disallow`.
+- **Pomija pliki bez roku w nazwie** (`fia_formula_1_financial_regulations_-_issue_23_-_2025-02-26.pdf`)
+  zamiast zgadywać sezon z daty publikacji. Błędnie przypisany rok trafiłby wprost
+  do cytatu w odpowiedzi.
+
+Pobieranie jest idempotentne: istniejący plik nie jest ściągany ponownie, a zapis
+idzie przez plik tymczasowy, więc przerwane pobieranie nie zostawia obciętego PDF-a.
+
 ### Ingest
 
 Ingest **nie jest usługą** — to skrypt uruchamiany na żądanie w tym samym obrazie:
@@ -101,6 +147,12 @@ Ingest jest **idempotentny**: powtórne uruchomienie na tym samym pliku nie twor
 duplikatów (klucz `content_hash = sha256(regulation_type|year|article|content)`,
 `ON CONFLICT DO NOTHING`). W logu zobaczysz, ile rekordów zapisano, a ile
 pominięto jako duplikaty.
+
+> **Windows / Git Bash:** ścieżka `/data/plik.pdf` zostanie po cichu zamieniona na
+> `C:/Program Files/Git/data/plik.pdf` (konwersja ścieżek MSYS) i ingest zgłosi
+> „nie znaleziono pliku". Poprzedź komendę `MSYS_NO_PATHCONV=1` albo użyj
+> PowerShella. `ingest.fetch --ingest` tego nie dotyczy — buduje ścieżkę wewnątrz
+> kontenera.
 
 Repo **nie zawiera** PDF-a regulaminu FIA (prawa autorskie). Żeby przetestować
 ścieżkę „prawdziwy PDF" bez niego, wygeneruj zastępczy dokument:
@@ -252,6 +304,28 @@ U modeli rozumujących `LLM_MAX_TOKENS` obejmuje **także niewidoczne tokeny
 rozumowania**, płatne jak wyjście. Za niska wartość kończy się odpowiedzią pustą,
 nie krótszą — klient wykrywa ten przypadek i zwraca jawny błąd z `finish_reason`
 i `usage` zamiast udawać, że regulacje nie zawierają odpowiedzi.
+
+#### Strojenie retrievalu pod rozmiar korpusu
+
+`RETRIEVAL_CANDIDATES` — nie `RETRIEVAL_TOP_K` — decyduje, czy właściwy fragment
+w ogóle ma szansę się pojawić. `TOP_K` wybiera tylko spośród kandydatów.
+
+Zmierzone na prawdziwym regulaminie 2026 (664 chunki), pytanie
+„Jak działa kara pięciu sekund?":
+
+| `CANDIDATES` | `TOP_K` | wynik |
+|---|---|---|
+| 20 | 3 | artykuł o karach (B1.9.6) **nie trafia do kandydatów** → odmowa |
+| 60 | 6 | B1.9.6 na **1. miejscu** → odpowiedź z cytatem |
+
+Wartości `20 / 3` wystarczały dla korpusu demo (10 chunków). Skaluj je z rozmiarem
+bazy — koszt rośnie liniowo z `TOP_K`, a `CANDIDATES` kosztuje tylko czas
+zapytania do Postgresa.
+
+> **Ścieżka full-text nie działa dla pytań po polsku.** Korpus i słownik
+> `FTS_LANGUAGE=english` są angielskie, więc `websearch_to_tsquery` nie dopasuje
+> polskich słów. Dla pytań PL retrieval jest faktycznie wektorowy — stąd tym
+> większe znaczenie `CANDIDATES`. Hybryda działa w pełni dla pytań po angielsku.
 
 #### Koszt zapytania — zmierzony
 

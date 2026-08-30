@@ -25,4 +25,16 @@ export interface AskRequest {
   regulation_types?: string[] | null;
   years?: number[] | null;
   top_k?: number | null;
+  /** Wymusza jezyk odpowiedzi - przelacznik PL/EN steruje calym doswiadczeniem. */
+  language?: "pl" | "en";
+}
+
+/** Odpowiedz /api/ready — stan indeksu pokazywany w pasku statusu. */
+export interface ReadyResponse {
+  status: string;
+  database: string;
+  embedding_model: string;
+  embedding_dim: number;
+  llm_model: string;
+  chunks: number;
 }

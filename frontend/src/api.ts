@@ -1,10 +1,20 @@
-import type { AskRequest, AskResponse } from "./types";
+import type { AskRequest, AskResponse, ReadyResponse } from "./types";
 
-// Sciezka wzgledna: frontend i API siedza pod tym samym origin,
-// wiec nie ma tu ani adresu hosta, ani CORS-u.
+// Ścieżka względna: frontend i API siedzą pod tym samym origin,
+// więc nie ma tu ani adresu hosta, ani CORS-u.
 const API_BASE = "/api";
 
 export class ApiError extends Error {}
+
+async function readDetail(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === "string") return body.detail;
+  } catch {
+    /* odpowiedź bez JSON-a — zostaje komunikat ze statusem */
+  }
+  return `HTTP ${response.status}`;
+}
 
 export async function ask(payload: AskRequest): Promise<AskResponse> {
   let response: Response;
@@ -15,19 +25,19 @@ export async function ask(payload: AskRequest): Promise<AskResponse> {
       body: JSON.stringify(payload),
     });
   } catch {
-    throw new ApiError("Brak połączenia z serwerem StewardAI.");
+    throw new ApiError("network");
   }
-
-  if (!response.ok) {
-    let detail = `Serwer zwrócił ${response.status}.`;
-    try {
-      const body = (await response.json()) as { detail?: unknown };
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      /* odpowiedź bez JSON-a — zostaje komunikat ze statusem */
-    }
-    throw new ApiError(detail);
-  }
-
+  if (!response.ok) throw new ApiError(await readDetail(response));
   return (await response.json()) as AskResponse;
+}
+
+/** Stan indeksu. Cichy błąd: pasek statusu ma znikać, a nie krzyczeć. */
+export async function ready(): Promise<ReadyResponse | null> {
+  try {
+    const response = await fetch(`${API_BASE}/ready`);
+    if (!response.ok) return null;
+    return (await response.json()) as ReadyResponse;
+  } catch {
+    return null;
+  }
 }

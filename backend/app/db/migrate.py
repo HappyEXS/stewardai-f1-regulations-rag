@@ -44,7 +44,8 @@ def _ddl_statements(settings: Settings) -> list[sql.Composed | sql.SQL]:
                 content         TEXT        NOT NULL,
                 embedding       vector({dim}) NOT NULL,
                 regulation_type TEXT        NOT NULL DEFAULT 'sporting'
-                                            CHECK (regulation_type IN ({types})),
+                    CONSTRAINT chunks_regulation_type_allowed
+                    CHECK (regulation_type IN ({types})),
                 year            INT         NOT NULL,
                 article         TEXT,
                 source_url      TEXT,
@@ -75,11 +76,25 @@ def _ddl_statements(settings: Settings) -> list[sql.Composed | sql.SQL]:
             "CREATE INDEX IF NOT EXISTS chunks_content_tsv_gin "
             "ON {table} USING gin (content_tsv)"
         ).format(table=sql.Identifier(TABLE)),
-        # Filtrowanie po metadanych - gotowe na technical/financial i wiele lat.
+        # Filtrowanie po metadanych - gotowe na wiele typow regulacji i wiele lat.
         sql.SQL(
             "CREATE INDEX IF NOT EXISTS chunks_regtype_year "
             "ON {table} (regulation_type, year)"
         ).format(table=sql.Identifier(TABLE)),
+        # CHECK uzgadniany z REGULATION_TYPES przy kazdym starcie.
+        # CREATE TABLE IF NOT EXISTS nie ruszy ograniczenia na istniejacej
+        # tabeli, wiec bez tego dopisanie typu regulacji w kodzie wymagaloby
+        # recznego ALTER TABLE na kazdym srodowisku osobno.
+        sql.SQL(
+            "ALTER TABLE {table} DROP CONSTRAINT IF EXISTS chunks_regulation_type_allowed"
+        ).format(table=sql.Identifier(TABLE)),
+        sql.SQL(
+            "ALTER TABLE {table} ADD CONSTRAINT chunks_regulation_type_allowed "
+            "CHECK (regulation_type IN ({types}))"
+        ).format(
+            table=sql.Identifier(TABLE),
+            types=sql.SQL(", ").join(sql.Literal(t) for t in REGULATION_TYPES),
+        ),
     ]
 
 

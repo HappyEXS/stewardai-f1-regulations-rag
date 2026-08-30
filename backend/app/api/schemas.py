@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.config import REGULATION_TYPES
@@ -14,6 +16,9 @@ class AskRequest(BaseModel):
     regulation_types: list[str] | None = Field(default=None)
     years: list[int] | None = Field(default=None)
     top_k: int | None = Field(default=None, ge=1, le=20)
+    # Jezyk odpowiedzi wymuszany przez interfejs. Bez tego model dopasowuje sie
+    # do jezyka pytania i przy angielskim korpusie potrafi zwrocic zdanie mieszane.
+    language: Literal["pl", "en"] | None = None
 
     def validated_types(self) -> list[str] | None:
         if not self.regulation_types:

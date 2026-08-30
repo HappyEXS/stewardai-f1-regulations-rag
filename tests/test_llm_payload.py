@@ -36,10 +36,14 @@ def build(**overrides) -> dict:
 
 
 def test_reasoning_model_shape_omits_temperature() -> None:
-    payload = build(llm_temperature=None, llm_token_param="max_completion_tokens")
+    # Wartosc limitu podana wprost - test sprawdza KSZTALT payloadu,
+    # a nie to, jaka akurat jest domyslna wartosc w configu.
+    payload = build(
+        llm_temperature=None, llm_token_param="max_completion_tokens", llm_max_tokens=1200
+    )
     assert "temperature" not in payload
     assert "max_tokens" not in payload
-    assert payload["max_completion_tokens"] == 400
+    assert payload["max_completion_tokens"] == 1200
 
 
 def test_classic_model_shape_sends_temperature_and_max_tokens() -> None:

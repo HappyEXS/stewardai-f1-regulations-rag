@@ -41,8 +41,9 @@ services:
     volumes:
       # Model embeddingow pobierany raz, potem czytany z wolumenu.
       - hf_cache:/home/app/.cache/huggingface
-      # Miejsce na PDF-y do ingestu: ./data/x.pdf -> /data/x.pdf w kontenerze.
-      - ./data:/data:ro
+      # Katalog dokumentow: i miejsce na Twoje PDF-y (./data/x.pdf -> /data/x.pdf),
+      # i cel pobierania dla `python -m ingest.fetch`. Zapis jest wiec konieczny.
+      - ./data:/data
     restart: unless-stopped
 
 volumes:

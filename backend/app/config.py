@@ -14,9 +14,22 @@ from typing import Any
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Regulacje obslugiwane przez schemat od poczatku. Modul sportowy jest pierwszy,
-# pozostale dwa czekaja gotowe - dodanie ich nie wymaga migracji typu kolumny.
-REGULATION_TYPES: tuple[str, ...] = ("sporting", "technical", "financial")
+# Typy regulacji odwzorowuja realny podzial regulaminu F1 publikowanego przez FIA:
+#   Section A -> general      (General Provisions / General Regulatory Provisions)
+#   Section B -> sporting     (Sporting Regulations)          <- modul pierwszy
+#   Section C -> technical    (Technical Regulations)
+#   Section D -> financial    (Financial Regulations - Teams)
+#   Section E -> financial    (Financial Regulations - PU Manufacturers)
+#   Section F -> operational  (Operational Regulations)
+# Migracja uzgadnia CHECK z ta lista przy kazdym starcie, wiec dopisanie
+# kolejnego typu nie wymaga recznego ALTER TABLE.
+REGULATION_TYPES: tuple[str, ...] = (
+    "sporting",
+    "technical",
+    "financial",
+    "general",
+    "operational",
+)
 
 
 class Settings(BaseSettings):
@@ -51,7 +64,7 @@ class Settings(BaseSettings):
     # None = nie wysylaj parametru wcale. Modele rozumujace (rodzina GPT-5,
     # o-series) odrzucaja temperature; klasyczne (gpt-4o-mini) jej oczekuja.
     llm_temperature: float | None = None
-    llm_max_tokens: int = 400
+    llm_max_tokens: int = 1200
     # Nazwa parametru limitu tokenow. OpenAI zdeprecjonowalo `max_tokens`
     # i modele rozumujace go NIE przyjmuja; lokalne serwery (Ollama, vLLM,
     # starsze bramki) rozumieja tylko stara nazwe. Stad wybor w env.
@@ -62,10 +75,19 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 60.0
 
     # --- retrieval ---
-    retrieval_top_k: int = 5
-    retrieval_candidates: int = 20
+    retrieval_top_k: int = 6
+    retrieval_candidates: int = 60
     rrf_k: int = 60
     fts_language: str = "english"
+
+    # --- zrodlo dokumentow FIA ---
+    # Strona z lista regulaminow F1. Zadnego hosta w kodzie - gdyby FIA
+    # przeniosla liste, zmieniasz wartosc w .env.
+    fia_listing_url: str = "https://www.fia.com/regulation/category/110"
+    fia_http_timeout_s: float = 60.0
+    # robots.txt fia.com deklaruje Crawl-delay: 10 - respektujemy go.
+    fia_crawl_delay_s: float = 10.0
+    fia_user_agent: str = "StewardAI/0.1 (RAG nad regulacjami FIA; kontakt: ustaw w .env)"
 
     # --- ingest ---
     chunk_size: int = 1200

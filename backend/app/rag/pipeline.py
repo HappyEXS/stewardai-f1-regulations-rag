@@ -11,7 +11,7 @@ from psycopg_pool import AsyncConnectionPool
 from app.config import Settings
 from app.embeddings.encoder import Encoder
 from app.llm.base import LLMClient
-from app.rag.prompt import NO_ANSWER_PHRASE, SYSTEM_PROMPT, build_user_prompt
+from app.rag.prompt import NO_ANSWER_PHRASE, SYSTEM_PROMPT, build_user_prompt, is_refusal
 from app.rag.retrieval import RetrievalFilters, RetrievedChunk, search
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,7 @@ async def ask(
     question: str,
     filters: RetrievalFilters | None = None,
     top_k: int | None = None,
+    language: str | None = None,
 ) -> AskResult:
     started = time.perf_counter()
 
@@ -60,11 +61,10 @@ async def ask(
 
     answer = await llm.complete(
         system=SYSTEM_PROMPT,
-        user=build_user_prompt(question, chunks),
+        user=build_user_prompt(question, chunks, language),
     )
     answer = answer.strip()
-
-    no_answer = answer.rstrip(".").strip().lower() == NO_ANSWER_PHRASE.rstrip(".").lower()
+    no_answer = is_refusal(answer)
     return AskResult(
         answer=answer,
         # Przy odmowie nie pokazujemy zrodel - nic z nich nie zostalo uzyte.
